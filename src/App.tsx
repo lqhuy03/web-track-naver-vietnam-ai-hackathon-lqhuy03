@@ -1,22 +1,27 @@
-import './App.css'
-import hackathonGraphic from './assets/hackathon-graphic.svg'
-import naverLogo from './assets/naver-logo.svg'
+import { NavLink, Outlet } from "react-router-dom";
+import Header from "./components/Header";
+import "./App.css";
 
-function App() {
+export default function App() {
   return (
     <div className="container">
-      <div className="content">
-        <img src={naverLogo} alt="NAVER Vietnam AI Hackathon" className="logo" />
-        
-        <div className="greeting">
-          <p className="hello">Xin chào! 안녕하세요!</p>
-          <p className="subtitle">Hello World</p>
-        </div>
-      </div>
-      
-      <img className="graphic" src={hackathonGraphic} alt="" />
-    </div>
-  )
-}
+      {/* Cột trái: cố định header */}
+      <aside className="left">
+        <Header />
+      </aside>
 
-export default App
+      {/* Cột phải: tabs + nội dung */}
+      <main className="right">
+        <nav className="tabs">
+          <NavLink to="/list" className={({isActive}) => isActive ? "tab active" : "tab"}>List</NavLink>
+          <NavLink to="/calendar" className={({isActive}) => isActive ? "tab active" : "tab"}>Calendar</NavLink>
+          <NavLink to="/stats" className={({isActive}) => isActive ? "tab active" : "tab"}>Stats</NavLink>
+        </nav>
+
+        <section className="card">
+          <Outlet />
+        </section>
+      </main>
+    </div>
+  );
+}
