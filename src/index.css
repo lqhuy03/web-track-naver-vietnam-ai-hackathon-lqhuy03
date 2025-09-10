@@ -1,24 +1,16 @@
-:root{
-  --bg:#0b1220;
-  --panel:#121a2b;
-  --line:#1f2a44;
-  --text:#e6e9ef;
-  --muted:#aab1c5;
-  --brand:#2f6feb;
-  --danger:#e24a4a;
-  --ok:#2e7d32;
-  --warn:#b07b00;
+﻿@import "tailwindcss";
+
+/* Tailwind v4: định nghĩa tokens bằng @theme */
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
 }
 
-*{box-sizing:border-box}
-html,body,#root{height:100%}
-body{
-  margin:0;
-  font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,"Noto Sans",sans-serif;
-  background:var(--bg);
-  color:var(--text);
-  -webkit-font-smoothing:antialiased;
-  -moz-osx-font-smoothing:grayscale;
-}
-a{color:inherit}
-button,input,select,textarea{font:inherit}
+/* Base */
+html, body, #root { height: 100%; }
+* { font-family: var(--font-sans); }
+
+/* Helpers (tùy chọn) */
+.container-7xl { max-width: 80rem; }

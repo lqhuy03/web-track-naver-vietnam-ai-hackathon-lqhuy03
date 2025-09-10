@@ -1,23 +1,27 @@
+import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { TodoProvider } from "./state/TodoContext";
-import App from "./App";
-import ListView from "./views/ListView";
-import CalendarView from "./views/CalendarView";
-import StatsView from "./views/StatsView";
+import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import "./index.css";
+import App from "./App";
+import ListView from "./pages/ListView";
+import CalendarView from "./pages/CalendarView";
+import AnalyticsView from "./pages/AnalyticsView";
+
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <App />,
+    children: [
+      { index: true, element: <Navigate to="/today" replace /> },
+      { path: "today", element: <ListView /> },
+      { path: "calendar", element: <CalendarView /> },
+      { path: "analytics", element: <AnalyticsView /> }
+    ]
+  }
+]);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <BrowserRouter>
-    <TodoProvider>
-      <Routes>
-        <Route path="/" element={<App />}>
-          <Route index element={<Navigate to="/list" replace />} />
-          <Route path="list" element={<ListView />} />
-          <Route path="calendar" element={<CalendarView />} />
-          <Route path="stats" element={<StatsView />} />
-        </Route>
-      </Routes>
-    </TodoProvider>
-  </BrowserRouter>
+  <React.StrictMode>
+    <RouterProvider router={router} />
+  </React.StrictMode>
 );
