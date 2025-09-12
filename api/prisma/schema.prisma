@@ -1,0 +1,54 @@
+// ====== Prisma generator & datasource ======
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ====== Models ======
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  display_name String?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  tasks        Task[]
+  tags         Tag[]
+}
+
+model Task {
+  id            String    @id @default(uuid()) @db.Uuid
+  user_id       String    @db.Uuid
+  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  status        String    @default("todo")
+  priority      Int       @default(2) // 1 high, 2 med, 3 low
+  due_at        DateTime? @db.Timestamptz(6)
+  start_at      DateTime? @db.Timestamptz(6)
+  estimated_min Int?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  task_tags     TaskTag[]
+}
+
+model Tag {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  name       String
+  task_tags  TaskTag[]
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model TaskTag {
+  task_id String @db.Uuid
+  tag_id  String @db.Uuid
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, tag_id])
+}
