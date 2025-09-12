@@ -1,5 +1,5 @@
-# Logs
-logs
+# ── Logs (everywhere)
+**/logs
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,22 +7,44 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# ── Node & build artifacts (Applies to all packages)
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/.parcel-cache/
+**/.cache/
+**/.vite/
+**/.nuxt/
+**/.next/
+**/.output/
+**/.svelte-kit/
 
-# Editor directories and files
+# ── Environment & secrets
+.env
+.env.*
+**/.env
+**/.env.*
+.envrc
+
+# ── Editor / OS rác
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
+# ── Project misc
+*.local
 
-.env
-.env.*
+# ── Testing & coverage
+**/coverage/
+**/.nyc_output/
+**/.eslintcache
+
+# ── Package managers (local)
+.pnpm-store/
