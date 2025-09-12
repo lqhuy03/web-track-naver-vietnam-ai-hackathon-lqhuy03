@@ -1,6 +1,14 @@
 import { PrismaClient } from "@prisma/client";
 export const prisma = new PrismaClient();
 
+export async function ensureUser(id: string, email?: string) {
+  await prisma.user.upsert({
+    where: { id },
+    create: { id, email: email ?? `${id}@users.supabase`, display_name: email ?? null },
+    update: { email: email ?? undefined },
+  });
+}
+
 export async function listTasks(user_id: string, q: {status?: string; due_from?: string; due_to?: string}) {
   return prisma.task.findMany({
     where: {
