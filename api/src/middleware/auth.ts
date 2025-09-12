@@ -45,3 +45,4 @@ export async function issueLocalJWT(sub: string, email?: string) {
     .sign(key);
   return jwt;
 }
+
