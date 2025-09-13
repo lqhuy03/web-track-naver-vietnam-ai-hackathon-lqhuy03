@@ -1,44 +1,54 @@
 import express from "express";
-import cors from "cors";
+import cors, { CorsOptions } from "cors";
 import morgan from "morgan";
 import { env } from "./env";
 import { auth } from "./middleware/auth";
 import { tasks } from "./routes/tasks";
 import { health } from "./routes/health";
 import { whoami } from "./routes/whoami";
-// Nếu đã dùng Supabase rồi, có thể gỡ route LOCAL dưới đây:
-// import { authRoute } from "./routes/auth";
+// import { authRoute } from "./routes/auth"; // nếu cần LOCAL login để debug
 
 const app = express();
 
-// ===== CORS (chặt chẽ, whitelist tĩnh) =====
-const allowed = [
-"http://localhost:5173",
-"https://<your-web-on-vercel>.vercel.app"
+/** ===== CORS (chặt chẽ, whitelist tĩnh + cho phép no-origin) ===== */
+const allowlist = [
+  "http://localhost:5173",
+  "https://<your-web-on-vercel>.vercel.app",
 ];
-app.use(cors({ origin: allowed }));
+const corsOptions: CorsOptions = {
+  origin(origin, cb) {
+    // Cho phép request không có Origin (curl/Postman)
+    if (!origin) return cb(null, true);
+    if (allowlist.includes(origin)) return cb(null, true);
+    return cb(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+app.use(cors(corsOptions));
+// Giúp CDN/proxy cache theo từng Origin
+app.use((_, res, next) => { res.header("Vary", "Origin"); next(); });
 
-// ===== Common middlewares =====
+/** ===== Common middlewares ===== */
 app.use(express.json());
 app.use(morgan("dev"));
 
-console.log("\[boot] AUTH\_MODE=%s PORT=%s", env.AUTH\_MODE, env.PORT);
+console.log("[boot] AUTH_MODE=%s PORT=%s", env.AUTH_MODE, env.PORT);
 
-// ===== Public routes =====
-app.get("/", (\_req, res) => res.json({ name: "campusflow-api" }));
+/** ===== Public routes ===== */
+app.get("/", (_req, res) => res.json({ name: "campusflow-api" }));
 app.use("/health", health);
-// Nếu vẫn muốn giữ LOCAL login để debug, bỏ comment dòng dưới:
-// app.use("/auth", authRoute);
+// app.use("/auth", authRoute); // bật nếu đang dùng AUTH_MODE=LOCAL
 
-// ===== Protected routes (yêu cầu Bearer từ Supabase) =====
+/** ===== Protected routes (yêu cầu Bearer) ===== */
 app.use("/tasks", auth, tasks);
 app.use("/whoami", auth, whoami);
 
-// ===== Error handler =====
-app.use((err: any, \_req: express.Request, res: express.Response, \_next: express.NextFunction) => {
-console.error(err);
-res.status(500).json({ error: "Internal Server Error" });
+/** ===== Error handler ===== */
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(err);
+  res.status(500).json({ error: "Internal Server Error" });
 });
 
-// ===== Start =====
+/** ===== Start ===== */
 app.listen(env.PORT, () => console.log(`[api] listening on :${env.PORT}`));
