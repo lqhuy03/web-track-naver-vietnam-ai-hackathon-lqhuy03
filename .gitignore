@@ -25,6 +25,7 @@ lerna-debug.log*
 **/.env
 **/.env.*
 .envrc
+!.env.example
 
 # ── Editor / OS rác
 .vscode/*
