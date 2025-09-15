@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { issueLocalJWT } from "../middleware/auth";
-import { prisma } from "../services/taskService";
+import { prisma } from "../services/db";
 import { env } from "../env";
 
 export const authRoute = Router();

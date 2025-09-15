@@ -1,45 +1,137 @@
+import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
-import { apiGet } from "../lib/api";
-import type { Task } from "../types";
+import { api } from "../lib/api";
 import { useSearch } from "../context/SearchContext";
 
-export default function CalendarView(){
+/** Task có thể là schema cũ (Prisma) hoặc schema mới, nên gom field theo kiểu “any” */
+type AnyTask = {
+  id: string;
+  title: string;
+  // legacy:
+  due_at?: string | null;
+  created_at?: string | null;
+  // new:
+  dueDate?: string | null;
+  createdAt?: string | null;
+};
+
+export default function CalendarView() {
   const { search } = useSearch();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  useEffect(()=>{ apiGet("/tasks").then(setTasks); },[]);
-  const week = useMemo(()=>{
-    const arr = tasks.filter(t=>t.due_at);
-    const q = search.toLowerCase();
-    const filtered = q ? arr.filter(t => t.title.toLowerCase().includes(q)) : arr;
-    const map = new Map<string, Task[]>();
-    filtered.forEach(t=>{
-      const d = new Date(t.due_at!);
-      const key = d.toDateString();
-      const list = map.get(key) ?? [];
-      list.push(t);
-      map.set(key, list);
-    });
-    return Array.from(map.entries()).map(([k,v])=>({ day:k, items: v.sort((a,b)=> +new Date(a.due_at!) - +new Date(b.due_at!) ) }));
-  },[tasks, search]);
+  const [cursor, setCursor] = useState(dayjs());          // tháng đang xem
+  const [items, setItems] = useState<AnyTask[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Range bao trùm cả tháng (full tuần để đủ 6 hàng)
+  const start = cursor.startOf("month").startOf("week");
+  const end   = cursor.endOf("month").endOf("week");
+  const days: dayjs.Dayjs[] = [];
+  for (let d = start; d.isBefore(end) || d.isSame(end, "day"); d = d.add(1, "day")) days.push(d);
+
+  // Fetch tasks theo range & search
+  async function load() {
+    setLoading(true);
+    try {
+      const data: AnyTask[] = await api.get("/tasks", {
+        q: search || undefined,
+        status: "open",                    // chỉ đếm task chưa xong
+        due_from: start.toISOString(),
+        due_to: end.toISOString(),
+      } as any); // backend chấp nhận due_from/due_to; ép any để không vướng type
+      setItems(Array.isArray(data) ? data : (data as any)?.items ?? []);
+    } catch (e) {
+      console.warn("[CalendarView] load failed:", e);
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [cursor, search]);
+
+  // Nghe sự kiện mutate để tự refetch (khi tạo/sửa/xoá task ở view khác)
+  useEffect(() => {
+    const refetch = () => load();
+    window.addEventListener("data:tasks-mutated", refetch);
+    return () => window.removeEventListener("data:tasks-mutated", refetch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Gom số lượng task theo ngày (ưu tiên dueDate/due_at; fallback created)
+  const byDate = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of items) {
+      const iso =
+        (t.dueDate ?? t.due_at ?? t.createdAt ?? t.created_at ?? "") as string;
+      const key = iso ? iso.slice(0, 10) : "";
+      if (!key) continue;
+      m.set(key, (m.get(key) ?? 0) + 1);
+    }
+    return m;
+  }, [items]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3">
-      {week.map(col=>(
-        <div key={col.day} className="rounded-2xl border bg-white p-4">
-          <div className="font-medium">{col.day}</div>
-          <div className="mt-2 space-y-2">
-            {col.items.map(t=>(
-              <div key={t.id} className="rounded-xl border px-3 py-2 text-sm">
-                <div className="font-medium">{t.title}</div>
-                <div className="text-xs text-gray-600">
-                  {t.due_at && new Date(t.due_at).toLocaleTimeString()} • {t.priority===1?"high":t.priority===2?"med":"low"}
-                </div>
-              </div>
-            ))}
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <button
+          className="h-8 px-3 rounded-lg border border-[--border]"
+          onClick={() => setCursor((c) => c.subtract(1, "month"))}
+          aria-label="Prev month"
+        >
+          ◀
+        </button>
+        <div className="font-semibold">{cursor.format("MMMM YYYY")}</div>
+        <button
+          className="h-8 px-3 rounded-lg border border-[--border]"
+          onClick={() => setCursor((c) => c.add(1, "month"))}
+          aria-label="Next month"
+        >
+          ▶
+        </button>
+        <button
+          className="h-8 px-3 rounded-lg border border-[--border]"
+          onClick={() => setCursor(dayjs())}
+        >
+          Today
+        </button>
+        <button
+          className="ml-auto h-8 px-3 rounded-lg border border-[--border]"
+          onClick={load}
+          disabled={loading}
+        >
+          {loading ? "Loading…" : "Refresh"}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-2">
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+          <div key={d} className="text-xs text-[--text-2] px-2">
+            {d}
           </div>
-        </div>
-      ))}
-      {week.length===0 && <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-gray-600">No tasks with due date.</div>}
+        ))}
+        {days.map((d) => {
+          const k = d.format("YYYY-MM-DD");
+          const count = byDate.get(k) ?? 0;
+          const inMonth = d.month() === cursor.month();
+          return (
+            <div
+              key={k}
+              className={[
+                "h-28 rounded-[var(--radius)] border p-2",
+                inMonth
+                  ? "bg-[--surface] border-[--border]"
+                  : "bg-transparent border-dashed border-[--border] opacity-70",
+              ].join(" ")}
+            >
+              <div className="text-xs text-[--text-2]">{d.date()}</div>
+              {count > 0 && (
+                <div className="mt-2 text-xs">
+                  • {count} task{count > 1 ? "s" : ""}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

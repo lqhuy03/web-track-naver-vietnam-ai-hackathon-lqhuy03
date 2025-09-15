@@ -1,4 +1,4 @@
-// ====== Prisma generator & datasource ======
+// prisma/schema.prisma
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,47 +8,54 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ====== Models ======
+enum TaskStatus {
+  todo
+  doing
+  done
+}
+
 model User {
+  /// Supabase Auth user.id (UUID) nếu dùng prod.
+  /// Ở LOCAL login, khi tạo theo email, sẽ auto uuid().
   id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
+  email        String?  @unique
   display_name String?
-  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
   tasks        Task[]
-  tags         Tag[]
 }
 
 model Task {
-  id            String    @id @default(uuid()) @db.Uuid
-  user_id       String    @db.Uuid
-  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  id            String     @id @default(uuid()) @db.Uuid
+  user_id       String     @db.Uuid
+  user          User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  // --- Core fields ---
   title         String
-  description   String?
-  status        String    @default("todo")
-  priority      Int       @default(2) // 1 high, 2 med, 3 low
-  due_at        DateTime? @db.Timestamptz(6)
-  start_at      DateTime? @db.Timestamptz(6)
+  description   String?    // (legacy: "description"; FE mới map -> note)
+  status        TaskStatus @default(todo) // todo/doing/done
+  priority      Int        @default(2)    // 1=HIGH, 2=MEDIUM, 3=LOW
+
+  // --- Timing ---
+  due_at        DateTime?  // (FE mới: dueDate)
+  start_at      DateTime?
   estimated_min Int?
-  created_at    DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at    DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
-  task_tags     TaskTag[]
-}
 
-model Tag {
-  id         String    @id @default(uuid()) @db.Uuid
-  user_id    String    @db.Uuid
-  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  name       String
-  task_tags  TaskTag[]
-  created_at DateTime  @default(now()) @db.Timestamptz(6)
-}
+  // --- Optional nếu muốn đánh dấu xong theo thời điểm ---
+  completed_at  DateTime?
 
-model TaskTag {
-  task_id String @db.Uuid
-  tag_id  String @db.Uuid
+  // --- Meta ---
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @updatedAt
 
-  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
-  tag  Tag  @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+  // --- Index & Constraints for performance & safety ---
+  @@index([user_id, status, due_at])
+  @@index([user_id, due_at])
+  @@index([user_id, priority])
+  @@index([user_id, created_at])
+  
 
-  @@id([task_id, tag_id])
+  // Cho phép Prisma update/delete với selector { id_user_id: { id, user_id } }
+  @@unique([id, user_id], name: "id_user_id")
 }
